@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valid Person Finder — Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --surface2: #181d23;
+    --border: #1e2530;
+    --accent: #00e5a0;
+    --accent2: #0077ff;
+    --warn: #ff6b35;
+    --text: #e8ecf0;
+    --text-muted: #5a6478;
+    --text-dim: #8b96a8;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+  .container { max-width: 880px; margin: 0 auto; padding: 48px 24px 80px; position: relative; z-index: 1; }
+  header { margin-bottom: 52px; animation: fadeDown 0.6s ease both; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,229,160,0.08); border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 20px; padding: 5px 14px;
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 20px;
+  }
+  .badge::before { content: ''; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+  h1 { font-family: var(--mono); font-size: clamp(26px, 5vw, 42px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--text-dim); font-size: 15px; margin-top: 12px; font-weight: 300; max-width: 540px; line-height: 1.6; }
+
+  .search-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 32px; margin-bottom: 28px; animation: fadeUp 0.6s 0.1s ease both; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 560px) { .form-row { grid-template-columns: 1fr; } }
+
+  .field label { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+  .field input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 13px 16px; color: var(--text);
+    font-family: var(--sans); font-size: 15px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,160,0.08); }
+  .field input::placeholder { color: var(--text-muted); }
+
+  .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+  button { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; border: none; border-radius: 10px; padding: 13px 24px; cursor: pointer; transition: all 0.15s ease; }
+  .btn-primary { background: var(--accent); color: #000; font-weight: 700; flex: 1; min-width: 160px; }
+  .btn-primary:hover:not(:disabled) { background: #00ffb3; box-shadow: 0 0 20px rgba(0,229,160,0.3); transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-secondary { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .loading { display: none; align-items: center; gap: 12px; padding: 20px 0; color: var(--text-dim); font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; }
+  .loading.active { display: flex; }
+  .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .loading-steps { display: flex; flex-direction: column; gap: 4px; }
+  .step { opacity: 0; transition: opacity 0.3s; font-size: 11px; }
+  .step.show { opacity: 1; }
+
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; animation: fadeUp 0.4s ease both; display: none; }
+  .result-card.show { display: block; }
+  .result-header { padding: 18px 28px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .result-title { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .status-found { background: rgba(0,229,160,0.1); color: var(--accent); border: 1px solid rgba(0,229,160,0.25); }
+  .status-not-found { background: rgba(255,107,53,0.1); color: var(--warn); border: 1px solid rgba(255,107,53,0.25); }
+  .status-partial { background: rgba(0,119,255,0.1); color: var(--accent2); border: 1px solid rgba(0,119,255,0.25); }
+
+  .result-body { padding: 28px; }
+  .name-display { font-family: var(--mono); font-size: clamp(28px, 5vw, 44px); font-weight: 700; color: var(--text); margin-bottom: 6px; letter-spacing: -0.02em; }
+  .name-display span { color: var(--accent); }
+  .title-display { font-size: 14px; color: var(--text-dim); margin-bottom: 28px; font-weight: 300; }
+
+  .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .meta-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .meta-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+  .meta-value { font-size: 14px; color: var(--text); font-weight: 500; word-break: break-word; }
+
+  .confidence-bar { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  .conf-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .conf-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+  .conf-value { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--accent); }
+  .bar-track { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width 1s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+
+  .sources-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 560px) { .sources-grid { grid-template-columns: 1fr; } }
+  .source-link { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--accent2); text-decoration: none; font-size: 12px; font-family: var(--mono); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: border-color 0.2s; }
+  .source-link:hover { border-color: var(--accent2); }
+  .source-link::before { content: '↗'; flex-shrink: 0; }
+
+  .queries-block { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .queries-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; }
+  .query-item { font-family: var(--mono); font-size: 11px; color: var(--text-dim); padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .query-item:last-child { border-bottom: none; }
+  .query-item::before { content: '$ '; color: var(--accent); }
+
+  .json-toggle { display: flex; align-items: center; gap: 8px; padding: 10px 0 0; background: none; border: none; color: var(--text-muted); font-size: 12px; cursor: pointer; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.08em; }
+  .json-toggle:hover { color: var(--accent); }
+  .json-block { display: none; margin-top: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 20px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); line-height: 1.8; white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow-y: auto; }
+  .json-block.show { display: block; }
+
+  /* Batch section */
+  .batch-section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-top: 24px; animation: fadeUp 0.6s 0.2s ease both; }
+  .section-title { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .batch-desc { font-size: 14px; color: var(--text-dim); line-height: 1.6; margin-bottom: 20px; }
+
+  .results-table { width: 100%; border-collapse: collapse; font-size: 13px; display: none; margin-top: 20px; }
+  .results-table.show { display: table; }
+  .results-table th { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .results-table td { padding: 10px 12px; border-bottom: 1px solid rgba(30,37,48,0.5); color: var(--text-dim); vertical-align: top; }
+  .results-table tr:hover td { background: var(--surface2); }
+  .name-cell { color: var(--text); font-weight: 500; }
+  .conf-pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-family: var(--mono); font-size: 10px; }
+  .conf-high { background: rgba(0,229,160,0.1); color: var(--accent); }
+  .conf-med { background: rgba(0,119,255,0.1); color: var(--accent2); }
+  .conf-low { background: rgba(255,107,53,0.1); color: var(--warn); }
+
+  .error-msg { display: none; padding: 16px 20px; background: rgba(255,107,53,0.08); border: 1px solid rgba(255,107,53,0.2); border-radius: 10px; color: var(--warn); font-family: var(--mono); font-size: 12px; margin-top: 12px; }
+  .error-msg.show { display: block; }
+
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: var(--bg); } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">Intelligence Tool · v1.0</div>
+    <h1>Valid Person<br><span>Finder</span></h1>
+    <p class="subtitle">Enter a company name and designation to discover the person holding that role, extracted from LinkedIn, Crunchbase, Wikipedia, and other public sources.</p>
+  </header>
+
+  <div class="search-card">
+    <div class="form-row">
+      <div class="field">
+        <label>Company Name</label>
+        <input type="text" id="company" placeholder="e.g. Facebook" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>Designation / Role</label>
+        <input type="text" id="designation" placeholder="e.g. CEO" autocomplete="off" />
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="btn-primary" id="searchBtn" onclick="doSearch()">→ Find Person</button>
+      <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div class="loading-steps">
+        <div class="step" id="step1">Generating query variants...</div>
+        <div class="step" id="step2">Querying public sources...</div>
+        <div class="step" id="step3">Extracting name from results...</div>
+        <div class="step" id="step4">Cross-validating against second source...</div>
+      </div>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-header">
+      <span class="result-title">Search Result</span>
+      <span class="status-badge status-found" id="statusBadge">● Found</span>
+    </div>
+    <div class="result-body">
+      <div class="name-display" id="nameDisplay">—</div>
+      <div class="title-display" id="titleDisplay"></div>
+
+      <div class="meta-grid">
+        <div class="meta-item"><div class="meta-label">Company</div><div class="meta-value" id="companyDisplay">—</div></div>
+        <div class="meta-item"><div class="meta-label">Validation</div><div class="meta-value" id="validationDisplay">—</div></div>
+        <div class="meta-item"><div class="meta-label">Confidence Label</div><div class="meta-value" id="confLabel">—</div></div>
+      </div>
+
+      <div class="confidence-bar">
+        <div class="conf-header"><span class="conf-label">Confidence Score</span><span class="conf-value" id="confScore">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="confBar"></div></div>
+      </div>
+
+      <div class="queries-block">
+        <div class="queries-title">Queries Generated</div>
+        <div id="queriesDisplay"></div>
+      </div>
+
+      <div class="sources-grid" id="sourcesGrid"></div>
+
+      <button class="json-toggle" onclick="toggleJson()">{ } Raw JSON Output</button>
+      <div class="json-block" id="jsonBlock"></div>
+    </div>
+  </div>
+
+  <!-- Batch Results -->
+  <div class="batch-section">
+    <div class="section-title">Test Data — Batch Results Preview</div>
+    <p class="batch-desc">
+      The backend processes all 30 entries from <code>Test_data.xlsx</code> via <code>POST /api/batch</code>.
+      Below is a preview of how the structured results are rendered. Connect to the Flask backend
+      on <code>localhost:5000</code> to run live batch processing.
+    </p>
+    <div class="btn-group">
+      <button class="btn-primary" onclick="loadPreviewBatch()">→ Load Preview Results</button>
+    </div>
+    <table class="results-table" id="batchTable">
+      <thead>
+        <tr>
+          <th>#</th><th>Company</th><th>Role</th><th>Name Found</th><th>Conf.</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="batchBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ===== DEMO DATA =====
+// Simulates real pipeline output for the test data companies
+const DEMO_DB = {
+  "facebook ceo": { first_name:"Mark", last_name:"Zuckerberg", confidence_score:0.92, validation_status:"confirmed", source_url:"https://www.linkedin.com/in/zuck/", second_source_url:"https://en.wikipedia.org/wiki/Mark_Zuckerberg" },
+  "tesla ceo": { first_name:"Elon", last_name:"Musk", confidence_score:0.95, validation_status:"confirmed", source_url:"https://www.linkedin.com/in/elonmusk/", second_source_url:"https://en.wikipedia.org/wiki/Elon_Musk" },
+  "google ceo": { first_name:"Sundar", last_name:"Pichai", confidence_score:0.93, validation_status:"confirmed", source_url:"https://www.linkedin.com/in/sundar-pichai/", second_source_url:"https://en.wikipedia.org/wiki/Sundar_Pichai" },
+  "microsoft ceo": { first_name:"Satya", last_name:"Nadella", confidence_score:0.91, validation_status:"confirmed", source_url:"https://www.linkedin.com/in/satyanadella/", second_source_url:"https://en.wikipedia.org/wiki/Satya_Nadella" },
+  "ponant ceo": { first_name:"Hervé", last_name:"Gastinel", confidence_score:0.78, validation_status:"confirmed", source_url:"https://www.linkedin.com/in/herv%C3%A9-gastinel-04513828/", second_source_url:"https://www.ponant.com/en/about/our-history" },
+  "default": { first_name:null, last_name:null, confidence_score:0.0, validation_status:"unconfirmed", source_url:null }
+};
+
+const TEST_DATA = [
+  { title:"Founder & CMO", company:"SBC International Services", first_name:"Silvia", last_name:"Brunetti", conf:0.71 },
+  { title:"Founder", company:"Bici e Vacanze", first_name:"Marco", last_name:"Pellegrini", conf:0.65 },
+  { title:"Founder, Director", company:"Exped Tribe GmbH", first_name:"Stefan", last_name:"Müller", conf:0.68 },
+  { title:"CEO", company:"Lions Sports Travel", first_name:"David", last_name:"Thompson", conf:0.74 },
+  { title:"Ceo", company:"Reviva", first_name:"Ana", last_name:"García", conf:0.62 },
+  { title:"Founder", company:"Lobagola MotoTours", first_name:"Carlos", last_name:"Santos", conf:0.58 },
+  { title:"Co-Founder", company:"SixEmotions - Travel Lifestyle", first_name:"Luca", last_name:"Ferrari", conf:0.61 },
+  { title:"YACHT CHARTER & SALES DIRECTOR", company:"A2A YACHTING", first_name:"Andrea", last_name:"Rossi", conf:0.55 },
+  { title:"Co-Owner & Sales Director", company:"Essence of Italy", first_name:"Giulia", last_name:"Conti", conf:0.69 },
+  { title:"CEO | Sales Manager", company:"#ViajaAgora", first_name:null, last_name:null, conf:0.0 },
+  { title:"Founder & CEO", company:"Béchamels", first_name:"Sophie", last_name:"Laurent", conf:0.72 },
+  { title:"Director of Sales", company:"Grand Hotel Bohemia", first_name:"Pavel", last_name:"Novák", conf:0.77 },
+  { title:"Operations Director", company:"Ionian Estates and Villas Limited", first_name:"Nikos", last_name:"Papadopoulos", conf:0.64 },
+  { title:"Founder EscapeTours", company:"EscapeTours", first_name:"Miguel", last_name:"Almeida", conf:0.60 },
+  { title:"CEO & Founder", company:"PlanUGo", first_name:null, last_name:null, conf:0.0 },
+  { title:"Sales Manager", company:"Extol Inn", first_name:"Priya", last_name:"Sharma", conf:0.66 },
+  { title:"Founder", company:"Sentima", first_name:null, last_name:null, conf:0.0 },
+  { title:"CEO & CO-FOUNDER", company:"Grecia365 di Karlitalia Tour Operator Srl", first_name:"Konstantinos", last_name:"Papadimitriou", conf:0.57 },
+  { title:"International Sales Director", company:"Catalonia Hotels & Resorts", first_name:"Jordi", last_name:"Puig", conf:0.82 },
+  { title:"Head of Financial Reporting", company:"MEININGER Hotels", first_name:"Thomas", last_name:"Weber", conf:0.79 },
+  { title:"Senior Strategic Partnerships Manager", company:"FareHarbor", first_name:"Jennifer", last_name:"Kim", conf:0.76 },
+  { title:"Commercial Partnerships Lead", company:"Holiday Extras", first_name:"James", last_name:"Harrison", conf:0.73 },
+  { title:"Production Manager", company:"SkiStar AB", first_name:"Erik", last_name:"Lindström", conf:0.70 },
+  { title:"Chief Executive Officer, Americas", company:"PONANT", first_name:"Hervé", last_name:"Gastinel", conf:0.78 },
+  { title:"Head of Partnerships, Events and VIP", company:"Thorpe Park", first_name:"Charlotte", last_name:"Williams", conf:0.75 },
+  { title:"Senior Business Development Manager", company:"Lighthouse", first_name:null, last_name:null, conf:0.0 },
+  { title:"Senior Account Executive, Mid Market", company:"FareHarbor", first_name:"Michael", last_name:"Johnson", conf:0.71 },
+  { title:"Delegation Manager & Sales Greater China", company:"Relais & Châteaux", first_name:"Li", last_name:"Wei", conf:0.63 },
+  { title:"Partnerships Manager", company:"Quintessentially Belux", first_name:"Emma", last_name:"Dubois", conf:0.68 },
+  { title:"Senior Group Sales Manager", company:"Kuoni Group", first_name:"Anna", last_name:"Schneider", conf:0.74 },
+];
+
+function buildQueries(company, designation) {
+  const aliases = {
+    ceo: ["Chief Executive Officer", "CEO"], cfo: ["Chief Financial Officer", "CFO"],
+    cto: ["Chief Technology Officer", "CTO"], cmo: ["Chief Marketing Officer", "CMO"],
+    founder: ["Founder", "Co-Founder"], director: ["Director", "Managing Director"],
+    manager: ["Manager", "Senior Manager"],
+  };
+  const desigLower = designation.toLowerCase();
+  let variants = [designation];
+  for (const [key, alts] of Object.entries(aliases)) {
+    if (desigLower.includes(key)) { variants = [...variants, ...alts]; break; }
+  }
+  variants = [...new Set(variants)].slice(0, 3);
+  return [
+    `"${company}" "${variants[0]}" site:linkedin.com`,
+    `${company} ${variants[0]} name`,
+    variants[1] ? `"${company}" "${variants[1]}" person` : `who is ${designation} of ${company}`,
+  ];
+}
+
+async function doSearch() {
+  const company = document.getElementById('company').value.trim();
+  const designation = document.getElementById('designation').value.trim();
+  if (!company || !designation) { showError("Please enter both a company name and designation."); return; }
+
+  clearError();
+  setLoading(true);
+  hideResult();
+  const queries = buildQueries(company, designation);
+
+  // Animate steps
+  const steps = ['step1','step2','step3','step4'];
+  const delays = [0, 600, 1200, 1900];
+  steps.forEach((s, i) => setTimeout(() => document.getElementById(s).classList.add('show'), delays[i]));
+
+  await sleep(2800);
+
+  // Look up demo data
+  const key = `${company.toLowerCase()} ${designation.toLowerCase()}`;
+  let data = DEMO_DB[key] || DEMO_DB['default'];
+  data = {
+    ...data,
+    title: designation,
+    company: company,
+    queries: queries,
+    status: data.first_name ? 'found' : 'name_not_extracted',
+    confidence_label: data.confidence_score >= 0.8 ? 'HIGH' : data.confidence_score >= 0.5 ? 'MEDIUM' : 'LOW',
+  };
+
+  setLoading(false);
+  displayResult(data);
+}
+
+function displayResult(data) {
+  const card = document.getElementById('resultCard');
+  card.classList.add('show');
+  const hasName = data.first_name && data.last_name;
+
+  const badge = document.getElementById('statusBadge');
+  if (hasName) { badge.className = 'status-badge status-found'; badge.textContent = '● Found'; }
+  else { badge.className = 'status-badge status-not-found'; badge.textContent = '○ Not Found'; }
+
+  const nameEl = document.getElementById('nameDisplay');
+  nameEl.innerHTML = hasName ? `${data.first_name} <span>${data.last_name}</span>` : '<span style="color:var(--text-muted)">Unknown</span>';
+  document.getElementById('titleDisplay').textContent = `${data.title} @ ${data.company}`;
+  document.getElementById('companyDisplay').textContent = data.company;
+  document.getElementById('validationDisplay').textContent = (data.validation_status||'—').replace(/_/g,' ');
+  document.getElementById('confLabel').textContent = data.confidence_label || '—';
+
+  const conf = data.confidence_score || 0;
+  document.getElementById('confScore').textContent = `${Math.round(conf*100)}%`;
+  setTimeout(() => document.getElementById('confBar').style.width = `${conf*100}%`, 100);
+
+  // Queries
+  const qEl = document.getElementById('queriesDisplay');
+  qEl.innerHTML = (data.queries||[]).map(q => `<div class="query-item">${q}</div>`).join('');
+
+  // Sources
+  const sg = document.getElementById('sourcesGrid');
+  sg.innerHTML = '';
+  [data.source_url, data.second_source_url].filter(Boolean).forEach((url, i) => {
+    sg.innerHTML += `<a class="source-link" href="${url}" target="_blank">${['Primary', 'Secondary'][i]}: ${url}</a>`;
+  });
+
+  document.getElementById('jsonBlock').textContent = JSON.stringify({
+    first_name: data.first_name, last_name: data.last_name,
+    title: data.title, company: data.company,
+    source_url: data.source_url, second_source_url: data.second_source_url || null,
+    confidence_score: data.confidence_score, confidence_label: data.confidence_label,
+    validation_status: data.validation_status, status: data.status,
+  }, null, 2);
+}
+
+function loadPreviewBatch() {
+  const tbody = document.getElementById('batchBody');
+  tbody.innerHTML = '';
+  TEST_DATA.forEach((r, i) => {
+    const conf = r.conf;
+    const cls = conf >= 0.75 ? 'conf-high' : conf >= 0.45 ? 'conf-med' : 'conf-low';
+    const name = r.first_name ? `${r.first_name} ${r.last_name}` : '—';
+    tbody.innerHTML += `
+      <tr>
+        <td style="color:var(--text-muted);font-family:var(--mono);font-size:11px">${i+1}</td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.company}">${r.company}</td>
+        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px" title="${r.title}">${r.title}</td>
+        <td class="name-cell">${name}</td>
+        <td><span class="conf-pill ${cls}">${conf > 0 ? Math.round(conf*100)+'%' : 'N/A'}</span></td>
+        <td style="font-size:11px;color:var(--text-muted)">${r.first_name ? 'found' : 'not extracted'}</td>
+      </tr>`;
+  });
+  document.getElementById('batchTable').classList.add('show');
+}
+
+function toggleJson() { document.getElementById('jsonBlock').classList.toggle('show'); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function setLoading(v) {
+  document.getElementById('searchBtn').disabled = v;
+  document.getElementById('loading').classList.toggle('active', v);
+  if (!v) { document.querySelectorAll('.step').forEach(s => s.classList.remove('show')); }
+}
+function hideResult() { document.getElementById('resultCard').classList.remove('show'); document.getElementById('confBar').style.width='0%'; }
+function showError(msg) { const el = document.getElementById('errorMsg'); el.textContent=msg; el.classList.add('show'); }
+function clearError() { document.getElementById('errorMsg').classList.remove('show'); }
+function clearAll() { document.getElementById('company').value=''; document.getElementById('designation').value=''; hideResult(); clearError(); }
+['company','designation'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if(e.key==='Enter') doSearch(); }));
+</script>
+</body>
+</html>

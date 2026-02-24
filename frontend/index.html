@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valid Person Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --surface2: #181d23;
+    --border: #1e2530;
+    --accent: #00e5a0;
+    --accent2: #0077ff;
+    --warn: #ff6b35;
+    --text: #e8ecf0;
+    --text-muted: #5a6478;
+    --text-dim: #8b96a8;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    margin-bottom: 52px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(26px, 5vw, 40px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--text);
+  }
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 15px;
+    margin-top: 12px;
+    font-weight: 300;
+    max-width: 520px;
+    line-height: 1.6;
+  }
+
+  /* Search card */
+  .search-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 580px) { .form-row { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,229,160,0.08);
+  }
+  .field input::placeholder { color: var(--text-muted); }
+
+  .btn-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 24px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+    flex: 1;
+    min-width: 160px;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #00ffb3;
+    box-shadow: 0 0 20px rgba(0,229,160,0.3);
+    transform: translateY(-1px);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .btn-secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Loading */
+  .loading {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 0;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .loading.active { display: flex; }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  /* Result card */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+    display: none;
+  }
+  .result-card.show { display: block; }
+
+  .result-header {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .result-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .status-found { background: rgba(0,229,160,0.1); color: var(--accent); border: 1px solid rgba(0,229,160,0.25); }
+  .status-not-found { background: rgba(255,107,53,0.1); color: var(--warn); border: 1px solid rgba(255,107,53,0.25); }
+  .status-partial { background: rgba(0,119,255,0.1); color: var(--accent2); border: 1px solid rgba(0,119,255,0.25); }
+
+  .result-body {
+    padding: 28px;
+  }
+
+  .name-display {
+    font-family: var(--mono);
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+    letter-spacing: -0.02em;
+  }
+  .name-display span { color: var(--accent); }
+
+  .title-display {
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-bottom: 28px;
+    font-weight: 300;
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .meta-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .meta-item .meta-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .meta-item .meta-value {
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
+    word-break: break-word;
+  }
+
+  .confidence-bar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .conf-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .conf-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .conf-value {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .bar-track {
+    background: var(--border);
+    border-radius: 4px;
+    height: 6px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+    width: 0%;
+  }
+
+  .source-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--accent2);
+    text-decoration: none;
+    font-size: 13px;
+    font-family: var(--mono);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transition: border-color 0.2s;
+  }
+  .source-link:hover { border-color: var(--accent2); }
+  .source-link::before {
+    content: '↗';
+    flex-shrink: 0;
+  }
+
+  /* JSON toggle */
+  .json-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0 0;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .json-toggle:hover { color: var(--accent); }
+
+  .json-block {
+    display: none;
+    margin-top: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .json-block.show { display: block; }
+
+  /* Batch mode */
+  .batch-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-top: 24px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+  .section-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .batch-desc {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+
+  .results-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    display: none;
+    margin-top: 20px;
+  }
+  .results-table.show { display: table; }
+  .results-table th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .results-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(30,37,48,0.5);
+    color: var(--text-dim);
+    vertical-align: top;
+  }
+  .results-table tr:hover td { background: var(--surface2); }
+  .results-table .name-cell { color: var(--text); font-weight: 500; }
+  .conf-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+  .conf-high { background: rgba(0,229,160,0.1); color: var(--accent); }
+  .conf-med { background: rgba(0,119,255,0.1); color: var(--accent2); }
+  .conf-low { background: rgba(255,107,53,0.1); color: var(--warn); }
+
+  /* Error */
+  .error-msg {
+    display: none;
+    padding: 16px 20px;
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.2);
+    border-radius: 10px;
+    color: var(--warn);
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-top: 12px;
+  }
+  .error-msg.show { display: block; }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">Intelligence Tool · v1.0</div>
+    <h1>Valid Person<br><span>Finder</span></h1>
+    <p class="subtitle">Enter a company name and role designation to discover the person behind the position using live public data sources.</p>
+  </header>
+
+  <!-- Search Card -->
+  <div class="search-card">
+    <div class="form-row">
+      <div class="field">
+        <label>Company Name</label>
+        <input type="text" id="company" placeholder="e.g. Facebook" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>Designation / Role</label>
+        <input type="text" id="designation" placeholder="e.g. CEO" autocomplete="off" />
+      </div>
+    </div>
+    <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);">
+        <input type="checkbox" id="agenticMode" style="accent-color:var(--accent);width:14px;height:14px;">
+        <span>Use CrewAI Agentic Mode</span>
+        <span style="background:rgba(0,229,160,0.1);color:var(--accent);border:1px solid rgba(0,229,160,0.2);border-radius:10px;padding:2px 8px;font-size:10px;">BONUS</span>
+      </label>
+    </div>
+    <div class="btn-group">
+      <button class="btn-primary" id="searchBtn" onclick="doSearch()">→ Find Person</button>
+      <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <span id="loadingText">Querying public sources...</span>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- Result Card -->
+  <div class="result-card" id="resultCard">
+    <div class="result-header">
+      <span class="result-title">Search Result</span>
+      <span class="status-badge status-found" id="statusBadge">● Found</span>
+    </div>
+    <div class="result-body">
+      <div class="name-display" id="nameDisplay">—</div>
+      <div class="title-display" id="titleDisplay"></div>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <div class="meta-label">Company</div>
+          <div class="meta-value" id="companyDisplay">—</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Validation</div>
+          <div class="meta-value" id="validationDisplay">—</div>
+        </div>
+      </div>
+
+      <div class="confidence-bar">
+        <div class="conf-header">
+          <span class="conf-label">Confidence Score</span>
+          <span class="conf-value" id="confScore">0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="confBar"></div>
+        </div>
+      </div>
+
+      <a class="source-link" id="sourceLink" href="#" target="_blank">Source URL</a>
+
+      <button class="json-toggle" onclick="toggleJson()">{ } Raw JSON</button>
+      <div class="json-block" id="jsonBlock"></div>
+    </div>
+  </div>
+
+  <!-- Batch Section -->
+  <div class="batch-section">
+    <div class="section-title">Batch Mode — Test Data</div>
+    <p class="batch-desc">Run the finder against all 30 entries in the uploaded <code>Test_data.xlsx</code> file. Results are returned as structured JSON with confidence scores.</p>
+    <div class="btn-group">
+      <button class="btn-primary" id="batchBtn" onclick="doBatch()">→ Process All Records</button>
+    </div>
+    <div class="loading" id="batchLoading" style="margin-top:16px">
+      <div class="spinner"></div>
+      <span>Processing batch... this may take a minute</span>
+    </div>
+
+    <table class="results-table" id="batchTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Company</th>
+          <th>Role</th>
+          <th>Name Found</th>
+          <th>Confidence</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="batchBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  const API_BASE = "http://localhost:5000/api";
+
+  async function doSearch() {
+    const company = document.getElementById('company').value.trim();
+    const designation = document.getElementById('designation').value.trim();
+
+    if (!company || !designation) {
+      showError("Please enter both a company name and designation.");
+      return;
+    }
+
+    const agenticMode = document.getElementById('agenticMode').checked;
+
+    // Always reset loading text to match current mode before searching
+    const loadingText = document.getElementById('loadingText');
+    loadingText.textContent = agenticMode
+      ? 'Running CrewAI multi-agent pipeline (this may take ~30s)...'
+      : 'Querying public sources...';
+
+    setLoading(true);
+    hideResult();
+    clearError();
+
+    const endpoint = agenticMode ? `${API_BASE}/search/agentic` : `${API_BASE}/search`;
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company, designation })
+      });
+
+      // Handle error responses with useful messages
+      if (!res.ok) {
+        let errMsg = '';
+        try {
+          const errData = await res.json();
+          errMsg = errData.error || '';
+        } catch (_) {}
+
+        if (res.status === 503 && agenticMode) {
+          showError(
+            'CrewAI agentic mode requires an LLM API key. ' +
+            'Add GROQ_API_KEY=gsk_... (free) or ANTHROPIC_API_KEY to your .env file and restart the server. ' +
+            'Get a free Groq key at console.groq.com'
+          );
+        } else if (res.status === 503) {
+          showError('Server unavailable (503). Make sure the backend is running: cd backend && python app.py');
+        } else if (res.status === 404) {
+          showError('Backend not found. Make sure the server is running on port 5000: cd backend && python app.py');
+        } else {
+          showError(`Error ${res.status}: ${errMsg || 'Something went wrong. Check the terminal for details.'}`);
+        }
+        return;
+      }
+
+      const data = await res.json();
+      displayResult(data);
+    } catch (e) {
+      if (e.message.includes('Failed to fetch') || e.message.includes('NetworkError')) {
+        showError('Cannot connect to backend. Start the server: cd backend && python app.py');
+      } else {
+        showError(`Request failed: ${e.message}`);
+      }
+    } finally {
+      setLoading(false);
+      // Always reset loading text back to default after request completes
+      loadingText.textContent = 'Querying public sources...';
+    }
+  }
+
+  function displayResult(data) {
+    const card = document.getElementById('resultCard');
+    card.classList.add('show');
+
+    const firstName = data.first_name || '';
+    const lastName = data.last_name || '';
+    const hasName = firstName && lastName;
+
+    // Status
+    const badge = document.getElementById('statusBadge');
+    if (hasName) {
+      badge.className = 'status-badge status-found';
+      badge.textContent = '● Found';
+    } else if (data.status === 'name_not_extracted') {
+      badge.className = 'status-badge status-partial';
+      badge.textContent = '◐ Partial';
+    } else {
+      badge.className = 'status-badge status-not-found';
+      badge.textContent = '○ Not Found';
+    }
+
+    // Name
+    const nameEl = document.getElementById('nameDisplay');
+    if (hasName) {
+      nameEl.innerHTML = `${firstName} <span>${lastName}</span>`;
+    } else {
+      nameEl.innerHTML = '<span style="color:var(--text-muted)">Unknown</span>';
+    }
+
+    document.getElementById('titleDisplay').textContent = data.title ? `${data.title} @ ${data.company}` : '';
+    document.getElementById('companyDisplay').textContent = data.company || '—';
+    document.getElementById('validationDisplay').textContent = (data.validation_status || data.status || '—').replace(/_/g, ' ');
+
+    // Confidence
+    const conf = data.confidence_score || 0;
+    document.getElementById('confScore').textContent = `${Math.round(conf * 100)}%`;
+    setTimeout(() => {
+      document.getElementById('confBar').style.width = `${conf * 100}%`;
+    }, 100);
+
+    // Source
+    const sourceEl = document.getElementById('sourceLink');
+    if (data.source_url) {
+      sourceEl.href = data.source_url;
+      sourceEl.textContent = '↗ ' + data.source_url;
+      sourceEl.style.display = 'flex';
+    } else {
+      sourceEl.style.display = 'none';
+    }
+
+    // JSON
+    document.getElementById('jsonBlock').textContent = JSON.stringify(data, null, 2);
+  }
+
+  async function doBatch() {
+    document.getElementById('batchLoading').classList.add('active');
+    document.getElementById('batchBtn').disabled = true;
+
+    try {
+      const res = await fetch(`${API_BASE}/batch`, { method: 'POST' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderBatchTable(data.results);
+    } catch(e) {
+      alert(`Batch failed: ${e.message}`);
+    } finally {
+      document.getElementById('batchLoading').classList.remove('active');
+      document.getElementById('batchBtn').disabled = false;
+    }
+  }
+
+  function renderBatchTable(results) {
+    const tbody = document.getElementById('batchBody');
+    tbody.innerHTML = '';
+    results.forEach((r, i) => {
+      const conf = r.confidence_score || 0;
+      const confLabel = conf >= 0.75 ? 'conf-high' : conf >= 0.45 ? 'conf-med' : 'conf-low';
+      const name = (r.first_name && r.last_name) ? `${r.first_name} ${r.last_name}` : '—';
+      const src = r.source_url ? `<a href="${r.source_url}" target="_blank" style="color:var(--accent2);font-size:11px">↗ link</a>` : '—';
+      tbody.innerHTML += `
+        <tr>
+          <td style="color:var(--text-muted);font-family:var(--mono);font-size:11px">${i+1}</td>
+          <td>${r.company || '—'}</td>
+          <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.title || '—'}</td>
+          <td class="name-cell">${name}</td>
+          <td><span class="conf-pill ${confLabel}">${Math.round(conf*100)}%</span></td>
+          <td>${src}</td>
+        </tr>
+      `;
+    });
+    document.getElementById('batchTable').classList.add('show');
+  }
+
+  function toggleJson() {
+    document.getElementById('jsonBlock').classList.toggle('show');
+  }
+
+  function setLoading(state) {
+    const btn = document.getElementById('searchBtn');
+    const loading = document.getElementById('loading');
+    btn.disabled = state;
+    loading.classList.toggle('active', state);
+  }
+
+  function hideResult() {
+    document.getElementById('resultCard').classList.remove('show');
+    document.getElementById('confBar').style.width = '0%';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+
+  function clearError() {
+    document.getElementById('errorMsg').classList.remove('show');
+  }
+
+  function clearAll() {
+    document.getElementById('company').value = '';
+    document.getElementById('designation').value = '';
+    hideResult();
+    clearError();
+  }
+
+  // Enter key support
+  ['company','designation'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') doSearch();
+    });
+  });
+
+  // Update loading text immediately when checkbox is toggled
+  document.getElementById('agenticMode').addEventListener('change', function () {
+    const loadingText = document.getElementById('loadingText');
+    loadingText.textContent = this.checked
+      ? 'Running CrewAI multi-agent pipeline (this may take ~30s)...'
+      : 'Querying public sources...';
+  });
+</script>
+</body>
+</html>
