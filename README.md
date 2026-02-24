@@ -176,16 +176,6 @@ Combined with `max_iter=5`, the agent will:
 
 ## Demo Video
 
-📹 [Add YouTube/Drive link after recording]
-
+📹 https://drive.google.com/file/d/1eLXrU2a7K6cL5Sda0Yoiv5t5qop59s5j/view?usp=sharing
 ---
 
-## Required Environment Variables
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `ANTHROPIC_API_KEY` | For agentic mode | Claude API key |
-| `OPENAI_API_KEY` | For agentic mode (alt) | OpenAI fallback |
-| `BRAVE_API_KEY` | Optional | Brave Search (2k free/month) |
-
-All keys must be in `.env` — **never hardcoded**.
